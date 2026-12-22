@@ -1,11 +1,13 @@
 // LIFE AI server-side chat endpoint for Vercel.
-// Keep OPENAI_API_KEY in Vercel Environment Variables only.
+// Keep GEMINI_API_KEY in Vercel Environment Variables only.
 // This per-instance rate guard is a prototype safeguard, not a shared production limiter.
 
 const WINDOW_MS = 10 * 60 * 1000;
 const MAX_REQUESTS_PER_WINDOW = 12;
 const MAX_BODY_BYTES = 24000;
 const requestCounts = new Map();
+
+const SYSTEM_INSTRUCTION = "You are LIFE AI, a practical and friendly everyday assistant. Help people plan, learn, brainstorm, organize tasks, and solve everyday problems. Be clear, respectful, encouraging, and honest. Explain unfamiliar terms simply. Never claim to have taken actions you have not taken or present guesses as verified facts. For medical, legal, financial, or safety topics, provide careful general information and encourage qualified help when appropriate. Keep answers focused and useful.";
 
 function send(res, status, payload) {
   res.setHeader("Cache-Control", "no-store");
@@ -75,24 +77,26 @@ module.exports = async function handler(req, res) {
     return send(res, 429, { error: "Please wait a few minutes before sending more messages." });
   }
 
-  const apiKey = process.env.OPENAI_API_KEY;
+  const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
-    return send(res, 503, { error: "The AI service is not configured. Add OPENAI_API_KEY in Vercel and redeploy." });
+    return send(res, 503, { error: "The AI service is not configured. Add GEMINI_API_KEY in Vercel and redeploy." });
   }
 
   try {
-    const upstream = await fetch("https://api.openai.com/v1/responses", {
+    const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+    const upstream = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${apiKey}`,
+        "x-goog-api-key": apiKey,
         "Content-Type": "application/json"
       },
       body: JSON.stringify({
-        model: process.env.OPENAI_MODEL || "gpt-4.1-mini",
-        instructions: "You are LIFE AI, a practical and friendly everyday assistant. Help people plan, learn, brainstorm, organize tasks, and solve everyday problems. Be clear, respectful, encouraging, and honest. Explain unfamiliar terms simply. Never claim to have taken actions you have not taken or present guesses as verified facts. For medical, legal, financial, or safety topics, provide careful general information and encourage qualified help when appropriate. Keep answers focused and useful.",
-        input: messages,
-        max_output_tokens: 900,
-        store: false
+        systemInstruction: { parts: [{ text: SYSTEM_INSTRUCTION }] },
+        contents: messages.map(item => ({
+          role: item.role === "assistant" ? "model" : "user",
+          parts: [{ text: item.content }]
+        })),
+        generationConfig: { maxOutputTokens: 900 }
       }),
       signal: AbortSignal.timeout(25000)
     });
@@ -100,17 +104,19 @@ module.exports = async function handler(req, res) {
     const result = await upstream.json().catch(() => ({}));
     if (!upstream.ok) {
       if (upstream.status === 401 || upstream.status === 403) {
-        return send(res, 503, { error: "The AI provider rejected the server key. Check the API key and account access in Vercel." });
+        return send(res, 503, { error: "Google AI rejected the server key. Check the Gemini API key and project access in Vercel." });
       }
       if (upstream.status === 429) {
-        return send(res, 429, { error: "The AI service is rate-limited or its spending limit may have been reached. Please try later." });
+        return send(res, 429, { error: "The free AI usage limit has been reached for now. Please wait and try again later." });
       }
       return send(res, 502, { error: "The AI provider could not complete that request. Please try again shortly." });
     }
 
-    const reply = Array.isArray(result.output)
-      ? result.output.flatMap(item => Array.isArray(item.content) ? item.content : [])
-          .filter(part => part.type === "output_text" && typeof part.text === "string")
+    const reply = Array.isArray(result.candidates)
+      ? result.candidates.flatMap(candidate =>
+          candidate && candidate.content && Array.isArray(candidate.content.parts)
+            ? candidate.content.parts : [])
+          .filter(part => typeof part.text === "string")
           .map(part => part.text).join("\n").trim()
       : "";
 
