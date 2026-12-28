@@ -20,8 +20,8 @@ This package does not contain an API key, a Vercel account, a deployed domain, a
 ## Deploy on Vercel
 1. Put these project files in a Git repository and import it into Vercel, or deploy using the Vercel CLI.
 2. In Vercel Project Settings → Environment Variables, add:
-   - `OPENAI_API_KEY` — your private provider API key
-   - `OPENAI_MODEL` — `gpt-4.1-mini` (or a model enabled for your API account)
+   - `GEMINI_API_KEY` — your private provider API key
+   - `GEMINI_MODEL` — `gemini-3.8-flash` (or a model enabled for your API account)
 3. Redeploy after adding environment variables.
 4. Open the HTTPS deployment and test chat, Business Builder, Idea Studio, and Learning Center.
 5. On Android Chrome, use the browser menu and choose **Install app** or **Add to Home screen**.
