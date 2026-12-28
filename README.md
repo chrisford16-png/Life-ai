@@ -34,7 +34,7 @@ Use Node.js 20+ and Vercel CLI:
 npm install -g vercel
 vercel dev
 ```
-Set `OPENAI_API_KEY` in your local environment or a private `.env.local` file (never commit it).
+Set `GEMINI_API_KEY` in your local environment or a private `.env.local` file (never commit it).
 
 ## Privacy
 Tasks, notes, and chat history are stored in local browser storage on the device. They are not synced between devices. Clearing browser data may erase them. Do not enter highly sensitive information. Browser voice input may be processed by the device/browser speech service and availability varies by browser.
